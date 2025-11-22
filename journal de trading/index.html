@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Daily Trading Journal</title>
+    <!-- Tailwind via CDN (production safe for small projects) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              bg: '#0b0f14',
+              card: '#0f1720',
+              neon: '#00f5a0',
+              neonBlue: '#00b4ff'
+            }
+          }
+        }
+      }
+    </script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="icon" href="data:;base64,iVBORw0KGgo=" />
+  </head>
+  <body class="min-h-screen bg-bg text-gray-200 font-sans">
+    <div class="max-w-6xl mx-auto p-6">
+      <header class="flex items-center justify-between mb-6">
+        <div>
+          <h1 class="text-2xl font-semibold text-white">Daily Trading Journal</h1>
+          <p class="text-sm text-gray-400">Reviens remplir ta journée de trading — construit pour la discipline.</p>
+        </div>
+        <div class="flex items-center gap-3">
+          <div id="currentBalance" class="text-right">
+            <div class="text-xs text-gray-400">Solde</div>
+            <div class="text-lg font-mono text-neon">€0.00</div>
+          </div>
+          <button id="resetBtn" class="px-3 py-2 bg-red-600/80 hover:bg-red-600 rounded text-sm">Reset</button>
+        </div>
+      </header>
+
+      <!-- Home / Motivational screen -->
+      <main id="homeScreen" class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <section class="md:col-span-1 bg-card p-6 rounded-lg shadow-lg">
+          <h2 class="text-xl font-semibold mb-2 text-white">Reviens remplir ta journée de trading</h2>
+          <p class="text-gray-400 mb-4">La consistance bat le talent. Enregistre ta journée pour suivre ta progression.</p>
+          <button id="startJournal" class="w-full py-3 rounded bg-gradient-to-r from-neonBlue to-neon text-black font-semibold shadow">Commencer le journal</button>
+          <div class="mt-4 text-sm text-gray-400">Astuce : ton solde initial est demandé une seule fois.</div>
+        </section>
+
+        <section class="md:col-span-2 bg-card p-6 rounded-lg shadow-lg">
+          <div class="flex items-start justify-between">
+            <div>
+              <h3 class="text-lg font-semibold text-white">Tableau de bord</h3>
+              <p id="streakMsg" class="text-sm text-gray-400 mt-1">🔥 Tu as rempli ton journal 0 jours d'affilée !</p>
+            </div>
+            <div class="text-right">
+              <div class="text-xs text-gray-400">Profit total</div>
+              <div id="totalProfit" class="text-lg font-mono text-neon">€0.00</div>
+            </div>
+          </div>
+
+          <div class="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="p-4 rounded bg-gradient-to-b from-black/40 to-white/2 border border-gray-800">
+              <div class="text-xs text-gray-400">Solde actuel</div>
+              <div id="displayBalance" class="text-xl font-semibold text-neon">€0.00</div>
+            </div>
+            <div class="p-4 rounded bg-gradient-to-b from-black/40 to-white/2 border border-gray-800">
+              <div class="text-xs text-gray-400">Pourcentage de croissance</div>
+              <div id="growthPct" class="text-xl font-semibold text-neon">0.00%</div>
+            </div>
+            <div class="p-4 rounded bg-gradient-to-b from-black/40 to-white/2 border border-gray-800">
+              <div class="text-xs text-gray-400">Jours remplis</div>
+              <div id="daysFilled" class="text-xl font-semibold text-neon">0</div>
+            </div>
+          </div>
+
+          <div class="mt-6">
+            <canvas id="growthChart" height="120"></canvas>
+          </div>
+        </section>
+
+        <!-- Entry form / right column on mobile views -->
+        <section class="md:col-span-3 bg-card p-6 rounded-lg shadow-lg">
+          <h3 class="text-lg font-semibold text-white mb-3">Entrée quotidienne</h3>
+          <form id="entryForm" class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+            <div class="col-span-1">
+              <label class="text-sm text-gray-400">Date</label>
+              <input id="dateInput" type="date" class="w-full mt-1 p-2 rounded bg-black/40 border border-gray-800" />
+            </div>
+            <div class="col-span-1">
+              <label class="text-sm text-gray-400">P&L du jour (€)</label>
+              <input id="plInput" type="number" step="0.01" class="w-full mt-1 p-2 rounded bg-black/40 border border-gray-800" placeholder="ex: 150.00" required />
+            </div>
+            <div class="col-span-1">
+              <label class="text-sm text-gray-400">Nombre de trades</label>
+              <input id="tradesInput" type="number" min="0" class="w-full mt-1 p-2 rounded bg-black/40 border border-gray-800" placeholder="0" required />
+            </div>
+            <div class="col-span-1">
+              <label class="text-sm text-gray-400">Notes émotionnelles</label>
+              <input id="notesInput" type="text" class="w-full mt-1 p-2 rounded bg-black/40 border border-gray-800" placeholder="Comment tu te sentais... (optionnel)" />
+            </div>
+
+            <div class="md:col-span-4 mt-3 flex gap-3">
+              <button id="submitEntry" type="submit" class="px-4 py-2 rounded bg-neon text-black font-semibold shadow">Valider ma journée</button>
+              <div id="animBadge" class="hidden items-center px-3 py-2 rounded bg-green-600 text-sm">+ Enregistré</div>
+              <div id="quote" class="ml-auto text-sm text-gray-400 italic"></div>
+            </div>
+          </form>
+        </section>
+
+        <!-- History table -->
+        <section class="md:col-span-3 bg-card p-6 rounded-lg shadow-lg">
+          <h3 class="text-lg font-semibold text-white mb-3">Historique</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead class="text-gray-400 text-xs uppercase">
+                <tr>
+                  <th class="py-2">Date</th>
+                  <th>P&L</th>
+                  <th>Solde</th>
+                  <th>Trades</th>
+                  <th>Notes</th>
+                </tr>
+              </thead>
+              <tbody id="historyBody" class="align-top"></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Modal for initial balance -->
+    <div id="balanceModal" class="fixed inset-0 bg-black/70 flex items-center justify-center hidden">
+      <div class="bg-card p-6 rounded-lg w-full max-w-md">
+        <h4 class="text-lg font-semibold text-white mb-2">Bienvenue — Ton solde initial</h4>
+        <p class="text-sm text-gray-400 mb-4">Pour commencer, indique ton solde de trading actuel. Ceci est sauvegardé localement dans ton navigateur.</p>
+        <input id="initialBalance" type="number" step="0.01" class="w-full p-3 rounded bg-black/40 border border-gray-800 mb-4" placeholder="ex: 10000.00" />
+        <div class="flex justify-end gap-3">
+          <button id="cancelInitial" class="px-4 py-2 rounded border border-gray-700 text-gray-300">Annuler</button>
+          <button id="saveInitial" class="px-4 py-2 rounded bg-neon text-black font-semibold">Sauvegarder</button>
+        </div>
+      </div>
+    </div>
+
+    <script src="./script.js"></script>
+  </body>
+</html>
